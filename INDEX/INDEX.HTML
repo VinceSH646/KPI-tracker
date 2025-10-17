@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KPI Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Custom styles for better touch interaction */
+        .kpi-button {
+            transition: transform 0.1s ease-in-out, box-shadow 0.1s ease-in-out;
+        }
+        .kpi-button:active {
+            transform: scale(0.95);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .action-button {
+            transition: background-color 0.2s ease-in-out, transform 0.1s ease-in-out;
+        }
+        .action-button:active {
+            transform: scale(0.98);
+        }
+        /* Scrollbar styling */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+        /* Custom modal styles */
+        .modal-backdrop {
+            background-color: rgba(0, 0, 0, 0.5);
+        }
+        .modal {
+            transition: opacity 0.3s ease, transform 0.3s ease;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800">
+
+    <div id="app" class="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8">
+        <!-- Header -->
+        <header class="mb-8 text-center">
+            <h1 class="text-4xl font-bold text-gray-900">Outreach KPI Tracker</h1>
+            <p class="text-lg text-gray-600 mt-1">Track items and services distributed per visitor.</p>
+        </header>
+
+        <!-- Main Content -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            
+            <!-- Left Panel: Item Tracker -->
+            <div class="lg:col-span-2 bg-white p-6 rounded-2xl shadow-lg">
+                <h2 class="text-2xl font-semibold mb-2">Current Visitor</h2>
+                <p class="text-gray-500 mb-6">Click buttons to add items for the current transaction.</p>
+                
+                <div id="kpi-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+                    <!-- KPI items will be injected here by JavaScript -->
+                </div>
+
+                <div class="mt-8 flex flex-col sm:flex-row gap-4">
+                    <button id="log-visit-btn" class="w-full sm:w-auto flex-1 bg-blue-600 text-white font-bold py-3 px-6 rounded-lg shadow-md hover:bg-blue-700 action-button focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
+                        Log Visit & Reset
+                    </button>
+                    <button id="reset-visit-btn" class="w-full sm:w-auto bg-gray-300 text-gray-800 font-bold py-3 px-6 rounded-lg hover:bg-gray-400 action-button focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-400">
+                        Reset Current
+                    </button>
+                </div>
+            </div>
+
+            <!-- Right Panel: Daily Summary & Actions -->
+            <div class="bg-white p-6 rounded-2xl shadow-lg">
+                <h2 class="text-2xl font-semibold mb-2">Daily Summary</h2>
+                <p class="text-gray-500 mb-6">Today's totals and data export.</p>
+                
+                <div id="summary-grid" class="space-y-3">
+                    <!-- Daily summary totals will be injected here -->
+                </div>
+
+                <div class="mt-8 border-t pt-6 space-y-4">
+                     <button id="download-csv-btn" class="w-full bg-green-600 text-white font-bold py-3 px-6 rounded-lg shadow-md hover:bg-green-700 action-button focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500">
+                        Download Today's Log (CSV)
+                    </button>
+                    <button id="clear-data-btn" class="w-full bg-red-600 text-white font-bold py-3 px-6 rounded-lg shadow-md hover:bg-red-700 action-button focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500">
+                        Clear All Today's Data
+                    </button>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Daily Log Table -->
+        <div class="mt-8 bg-white p-6 rounded-2xl shadow-lg">
+            <h2 class="text-2xl font-semibold mb-4">Logged Visits for Today</h2>
+            <div class="overflow-x-auto">
+                <table id="log-table" class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-gray-50">
+                        <!-- Table headers will be injected here -->
+                    </thead>
+                    <tbody class="bg-white divide-y divide-gray-200">
+                        <!-- Table rows will be injected here -->
+                    </tbody>
+                </table>
+                 <p id="no-logs-message" class="text-center text-gray-500 py-8">No visits have been logged yet today.</p>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Custom Modal -->
+    <div id="confirmation-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop hidden">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 modal" id="modal-content">
+            <h3 class="text-2xl font-bold text-gray-900" id="modal-title">Confirm Action</h3>
+            <p class="mt-2 text-gray-600" id="modal-body">Are you sure you want to proceed?</p>
+            <div class="mt-6 flex justify-end space-x-4">
+                <button id="modal-cancel-btn" class="px-6 py-2 rounded-lg bg-gray-200 text-gray-800 font-semibold hover:bg-gray-300 action-button">Cancel</button>
+                <button id="modal-confirm-btn" class="px-6 py-2 rounded-lg bg-red-600 text-white font-semibold hover:bg-red-700 action-button">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+
+    <script type="module">
+        // Firebase imports - assuming these are available in the execution environment
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getFirestore, doc, setDoc, getDoc, serverTimestamp, Timestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+
+        // --- App Configuration ---
+        const kpiItems = [
+            "Needle kits", "Bubbles", "Stems", "HR", "Naloxone", "Referrals",
+            "Snacks", "Clothing", "Hygiene", "Test strips", "Education",
+            "Naloxone training", "Take home tests", "Transportation", "Drug tests done"
+        ];
+
+        // --- Firebase Setup ---
+        let db, auth;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'kpi-tracker-app';
+        let firebaseConfig;
+        try {
+            firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+        } catch (e) {
+            console.error("Failed to parse Firebase config:", e);
+            firebaseConfig = null;
+        }
+
+        async function initializeFirebase() {
+            if (!firebaseConfig) {
+                console.warn("Firebase config not available. App will run in local-only mode.");
+                return;
+            }
+            try {
+                const app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+                
+                onAuthStateChanged(auth, user => {
+                    if (user) {
+                        console.log("User is signed in:", user.uid);
+                        loadData(); // Load data once authenticated
+                    } else {
+                        console.log("User is signed out.");
+                    }
+                });
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+            } catch (error) {
+                console.error("Firebase initialization error:", error);
+                alert("Could not connect to the database. The app will work but data will not be saved online.");
+            }
+        }
+
+        // --- State Management ---
+        let currentVisit = {};
+        let dailyLog = [];
+
+        const getTodaysDateKey = () => {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(now.getDate()).padStart(2, '0');
+            return `logs_${year}-${month}-${day}`;
+        };
+
+        const resetCurrentVisit = () => {
+            currentVisit = kpiItems.reduce((acc, item) => {
+                acc[item] = 0;
+                return acc;
+            }, {});
+            renderCurrentVisit();
+        };
+
+        // --- DOM Elements ---
+        const kpiGrid = document.getElementById('kpi-grid');
+        const logTable = document.getElementById('log-table');
+        const logVisitBtn = document.getElementById('log-visit-btn');
+        const resetVisitBtn = document.getElementById('reset-visit-btn');
+        const downloadCsvBtn = document.getElementById('download-csv-btn');
+        const clearDataBtn = document.getElementById('clear-data-btn');
+        const summaryGrid = document.getElementById('summary-grid');
+        const noLogsMessage = document.getElementById('no-logs-message');
+
+        // --- Rendering Functions ---
+        const renderKpiGrid = () => {
+            kpiGrid.innerHTML = '';
+            kpiItems.forEach(item => {
+                const buttonHTML = `
+                    <div class="bg-gray-50 border border-gray-200 rounded-lg p-3 text-center">
+                        <p class="font-semibold text-gray-700 text-sm truncate" title="${item}">${item}</p>
+                        <div class="flex items-center justify-center gap-3 mt-2">
+                             <span id="count-${item.replace(/\s+/g, '-')}" class="text-2xl font-bold text-blue-600 w-10">${currentVisit[item] || 0}</span>
+                             <button data-item="${item}" class="kpi-button bg-blue-500 text-white rounded-full w-10 h-10 flex items-center justify-center text-2xl font-bold shadow hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">+</button>
+                        </div>
+                    </div>
+                `;
+                kpiGrid.insertAdjacentHTML('beforeend', buttonHTML);
+            });
+        };
+
+        const renderCurrentVisit = () => {
+            kpiItems.forEach(item => {
+                const countEl = document.getElementById(`count-${item.replace(/\s+/g, '-')}`);
+                if (countEl) {
+                    countEl.textContent = currentVisit[item];
+                }
+            });
+        };
+
+        const renderDailyLog = () => {
+            if (dailyLog.length === 0) {
+                logTable.classList.add('hidden');
+                noLogsMessage.classList.remove('hidden');
+            } else {
+                logTable.classList.remove('hidden');
+                noLogsMessage.classList.add('hidden');
+            }
+
+            // Headers
+            const tableHeaders = ['Time', ...kpiItems].map(h => `<th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">${h}</th>`).join('');
+            logTable.querySelector('thead').innerHTML = `<tr>${tableHeaders}</tr>`;
+
+            // Body
+            const tableBody = logTable.querySelector('tbody');
+            tableBody.innerHTML = dailyLog.map(log => {
+                const time = log.timestamp instanceof Date ? 
+                    log.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) :
+                    'N/A';
+                const cells = kpiItems.map(item => `<td class="px-4 py-3 whitespace-nowrap text-sm text-gray-700">${log[item] || 0}</td>`).join('');
+                return `<tr><td class="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">${time}</td>${cells}</tr>`;
+            }).join('');
+            
+            renderSummary();
+        };
+
+        const renderSummary = () => {
+            summaryGrid.innerHTML = '';
+            const totals = kpiItems.reduce((acc, item) => {
+                acc[item] = dailyLog.reduce((sum, log) => sum + (log[item] || 0), 0);
+                return acc;
+            }, {});
+
+            const totalVisitors = dailyLog.length;
+            
+            let summaryHTML = `<div class="flex justify-between items-center bg-blue-50 p-3 rounded-lg"><p class="font-bold text-blue-800">Total Visitors</p><p class="font-bold text-blue-800 text-lg">${totalVisitors}</p></div>`;
+
+            kpiItems.forEach(item => {
+                if(totals[item] > 0) {
+                    summaryHTML += `
+                        <div class="flex justify-between items-center text-sm">
+                            <p class="text-gray-600">${item}</p>
+                            <p class="font-semibold text-gray-900">${totals[item]}</p>
+                        </div>
+                    `;
+                }
+            });
+            summaryGrid.innerHTML = summaryHTML;
+        };
+        
+        // --- Event Handlers ---
+        kpiGrid.addEventListener('click', e => {
+            if (e.target.matches('button[data-item]')) {
+                const item = e.target.dataset.item;
+                currentVisit[item]++;
+                renderCurrentVisit();
+            }
+        });
+
+        logVisitBtn.addEventListener('click', () => {
+            // Check if any item has been added
+            const isVisitEmpty = Object.values(currentVisit).every(count => count === 0);
+            if(isVisitEmpty) {
+                 showModal(
+                    "Empty Visit",
+                    "Cannot log an empty visit. Please add at least one item.",
+                    null, // No confirm action needed
+                    'Ok' // Change cancel button text
+                );
+                return;
+            }
+
+            const newLog = { ...currentVisit, timestamp: new Date() };
+            dailyLog.unshift(newLog); // Add to beginning of array
+            resetCurrentVisit();
+            renderDailyLog();
+            saveData();
+        });
+        
+        resetVisitBtn.addEventListener('click', () => {
+             showModal(
+                "Reset Current Visit?",
+                "Are you sure you want to clear all items for the current visitor? This cannot be undone.",
+                () => {
+                    resetCurrentVisit();
+                }
+            );
+        });
+        
+        downloadCsvBtn.addEventListener('click', () => {
+            if (dailyLog.length === 0) {
+                showModal(
+                    "No Data",
+                    "There is no data to download.",
+                    null,
+                    'Ok'
+                );
+                return;
+            }
+            const headers = ['Timestamp', ...kpiItems];
+            const rows = dailyLog.map(log => {
+                 const time = log.timestamp instanceof Date ? log.timestamp.toISOString() : 'N/A';
+                 const values = kpiItems.map(item => log[item] || 0);
+                 return [time, ...values].join(',');
+            });
+
+            const csvContent = "data:text/csv;charset=utf-8," + [headers.join(','), ...rows].join('\n');
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            const dateKey = getTodaysDateKey().replace('logs_', '');
+            link.setAttribute("download", `kpi_log_${dateKey}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        });
+        
+        clearDataBtn.addEventListener('click', () => {
+            showModal(
+                "Clear All Today's Data?",
+                "This will permanently delete all logs for today. This action cannot be undone.",
+                () => {
+                    dailyLog = [];
+                    renderDailyLog();
+                    saveData(); // Save the empty log to overwrite
+                }
+            );
+        });
+
+        // --- Data Persistence Functions ---
+        const saveData = async () => {
+            if (!db || !auth.currentUser) {
+                console.log("Offline mode: Data not saved to Firebase.");
+                return;
+            }
+            const dateKey = getTodaysDateKey();
+            const docRef = doc(db, `artifacts/${appId}/public/data`, dateKey);
+            
+            // Convert Date objects to Firestore Timestamps before saving
+            const serializableLog = dailyLog.map(log => ({
+                ...log,
+                timestamp: Timestamp.fromDate(log.timestamp)
+            }));
+            
+            try {
+                await setDoc(docRef, { log: serializableLog, lastUpdated: serverTimestamp() });
+                console.log("Data saved successfully!");
+            } catch (error) {
+                console.error("Error saving data: ", error);
+            }
+        };
+
+        const loadData = async () => {
+            if (!db || !auth.currentUser) {
+                 console.log("Offline mode: Cannot load data.");
+                return;
+            }
+            const dateKey = getTodaysDateKey();
+            const docRef = doc(db, `artifacts/${appId}/public/data`, dateKey);
+            try {
+                const docSnap = await getDoc(docRef);
+                if (docSnap.exists()) {
+                    const data = docSnap.data().log;
+                    // Convert Firestore Timestamps back to JS Date objects
+                    dailyLog = data.map(log => ({
+                        ...log,
+                        timestamp: log.timestamp.toDate()
+                    })).sort((a,b) => b.timestamp - a.timestamp); // Sort by most recent
+                    console.log("Data loaded successfully!");
+                } else {
+                    console.log("No data for today found in database.");
+                    dailyLog = [];
+                }
+            } catch (error) {
+                console.error("Error loading data:", error);
+                dailyLog = [];
+            }
+            renderDailyLog();
+        };
+
+        // --- Modal Logic ---
+        const modal = document.getElementById('confirmation-modal');
+        const modalContent = document.getElementById('modal-content');
+        const modalTitle = document.getElementById('modal-title');
+        const modalBody = document.getElementById('modal-body');
+        const modalConfirmBtn = document.getElementById('modal-confirm-btn');
+        const modalCancelBtn = document.getElementById('modal-cancel-btn');
+        let confirmCallback = null;
+
+        function showModal(title, body, onConfirm, cancelText = 'Cancel', confirmText = 'Confirm') {
+            modalTitle.textContent = title;
+            modalBody.textContent = body;
+            confirmCallback = onConfirm;
+            
+            modalCancelBtn.textContent = cancelText;
+            modalConfirmBtn.textContent = confirmText;
+
+            if (onConfirm) {
+                modalConfirmBtn.classList.remove('hidden');
+                 modalConfirmBtn.className = "px-6 py-2 rounded-lg bg-red-600 text-white font-semibold hover:bg-red-700 action-button";
+            } else {
+                modalConfirmBtn.classList.add('hidden');
+                modalCancelBtn.className = "px-6 py-2 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700 action-button";
+            }
+            
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                modal.style.opacity = '1';
+                modalContent.style.transform = 'scale(1)';
+                modalContent.style.opacity = '1';
+            }, 10);
+        }
+
+        function hideModal() {
+            modal.style.opacity = '0';
+            modalContent.style.transform = 'scale(0.95)';
+            modalContent.style.opacity = '0';
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 300);
+        }
+
+        modalConfirmBtn.addEventListener('click', () => {
+            if (typeof confirmCallback === 'function') {
+                confirmCallback();
+            }
+            hideModal();
+        });
+
+        modalCancelBtn.addEventListener('click', hideModal);
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) {
+                hideModal();
+            }
+        });
+
+        // --- Initial Load ---
+        document.addEventListener('DOMContentLoaded', () => {
+            resetCurrentVisit();
+            renderKpiGrid();
+            renderDailyLog();
+            initializeFirebase();
+        });
+    </script>
+</body>
+</html>
